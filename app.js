@@ -1,32 +1,58 @@
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('./db');
+require('dotenv').config();
+
+const Song = require('./models/songs');
 
 const app = express();
-const router = express.Router();
 
-app.use(cors());
+app.use(cors({
+    origin: 'http://localhost:3000'
+}));
 
-const songs = [
-   {
-      title: "Uptown Funk",
-      artist: "Bruno Mars",
-      rating: 10,
-      genre: ["Funk", "Boogie"]
-   },
-   {
-      title: "Blinding Lights",
-      artist: "The Weeknd",
-      rating: 9,
-      genre: ["Pop", "Synthwave"]
-   }
-];
+app.use(express.json());
 
-router.get('/songs', (req, res) => {
-   res.json(songs);
+mongoose.connect(process.env.MONGODB_URI)
+    .then(() => {
+        console.log('Connected to MongoDB');
+
+        app.listen(process.env.PORT || 5000, () => {
+            console.log('Server running on port 5000');
+        });
+    })
+    .catch((error) => {
+        console.error('Database connection failed:', error);
+    });
+
+// GET: Retrieve all songs or filter by genre
+app.get('/api/songs', async (req, res) => {
+    try {
+        let query = {};
+
+        if (req.query.genre) {
+            query.genre = req.query.genre;
+        }
+
+        const songs = await Song.find(query);
+
+        res.json(songs);
+    }
+    catch (error) {
+        res.status(400).json({ error: error.message });
+    }
 });
 
-app.use('/api', router);
+// POST: Add a new song
+app.post('/api/songs', async (req, res) => {
+    try {
+        const song = new Song(req.body);
 
-app.listen(3000, () => {
-   console.log("Listening on port 3000");
+        await song.save();
+
+        res.status(201).json(song);
+    }
+    catch (error) {
+        res.status(400).json({ error: error.message });
+    }
 });
